@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reaper Community | Acesso</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@100;300;400;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #050505;
+      color: white;
+      margin: 0;
+      overflow: hidden;
+    }
+    .font-mono { font-family: 'Fira Code', monospace; }
+  </style>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./env.js"></script>
+</head>
+<body>
+  
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { motion, AnimatePresence } = window.Motion;
+
+    function App() {
+      // Estágios: 0 = "Reaper Community", 1 = "K-DEV | Reaper", 2 = "Login Screen"
+      const [stage, setStage] = useState(0);
+      const [isLoading, setIsLoading] = useState(false);
+      
+      // Armazena para onde o usuário deve ir, mas SÓ VAI quando chegar no stage 2
+      const [autoRedirectUrl, setAutoRedirectUrl] = useState(null);
+
+      // Verifica a sessão silenciosamente no fundo assim que o app abre
+      useEffect(() => {
+        if (window.supabaseClient) {
+          window.supabaseClient.auth.getSession().then(({ data: { session } }) => {
+            if (session) {
+              const isVerified = localStorage.getItem('reaper_is_verified');
+              if (isVerified === 'true') {
+                setAutoRedirectUrl("feed.html");
+              } else {
+                setAutoRedirectUrl("fase2.html");
+              }
+            }
+          });
+        }
+      }, []);
+
+      // Controle da Sequência Cinemática
+      useEffect(() => {
+        if (stage === 0) {
+          const timer = setTimeout(() => setStage(1), 3000); 
+          return () => clearTimeout(timer);
+        } else if (stage === 1) {
+          const timer = setTimeout(() => setStage(2), 3000); 
+          return () => clearTimeout(timer);
+        } else if (stage === 2 && autoRedirectUrl) {
+          // Se chegou na tela de login e já tem um destino salvo, espera 1.5s pra pessoa ver a interface e redireciona
+          const redirectTimer = setTimeout(() => {
+            window.location.href = autoRedirectUrl;
+          }, 1500);
+          return () => clearTimeout(redirectTimer);
+        }
+      }, [stage, autoRedirectUrl]);
+
+      const handleDiscordLogin = async () => {
+        if (!window.supabaseClient) {
+          alert("Erro Crítico: Supabase não está configurado. Verifique o arquivo env.js.");
+          return;
+        }
+
+        setIsLoading(true);
+
+        try {
+          const { data, error } = await window.supabaseClient.auth.signInWithOAuth({
+            provider: 'discord',
+            options: {
+              redirectTo: window.location.href.replace('index.html', 'fase2.html')
+            }
+          });
+
+          if (error) throw error;
+          
+        } catch (error) {
+          console.error("Erro na autenticação:", error.message);
+          alert("Ocorreu um erro ao tentar conectar com o Discord.");
+          setIsLoading(false);
+        }
+      };
+
+      return (
+        <div className="relative min-h-screen w-full flex items-center justify-center font-sans">
+          
+          {/* Background Hype - Luzes Neon */}
+          <div className="absolute inset-0 z-0 pointer-events-none">
+            <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-red-700/20 rounded-full blur-[120px] mix-blend-screen transition-all duration-1000"></div>
+            <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#5865F2]/10 rounded-full blur-[120px] mix-blend-screen transition-all duration-1000"></div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            
+            {/* CENA 0: REAPER COMMUNITY */}
+            {stage === 0 && (
+              <motion.div
+                key="scene-0"
+                initial={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
+                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                exit={{ opacity: 0, scale: 1.1, filter: "blur(10px)", transition: { duration: 0.8 } }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+                className="absolute z-10 flex flex-col items-center w-full px-4"
+              >
+                <h1 className="text-4xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-red-800 tracking-[0.2em] uppercase text-center drop-shadow-[0_0_15px_rgba(220,38,38,0.5)]">
+                  Reaper<br />Community
+                </h1>
+              </motion.div>
+            )}
+
+            {/* CENA 1: K-DEV | REAPER COMMUNITY */}
+            {stage === 1 && (
+              <motion.div
+                key="scene-1"
+                initial={{ opacity: 0, y: 20, filter: "blur(5px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -20, filter: "blur(10px)", transition: { duration: 0.8 } }}
+                transition={{ duration: 1, ease: "easeOut" }}
+                className="absolute z-10 flex flex-col items-center w-full px-4"
+              >
+                <h2 className="text-2xl md:text-5xl font-light text-white tracking-[0.3em] uppercase text-center flex items-center justify-center gap-2 md:gap-4 flex-wrap">
+                  <span className="font-black text-red-600 drop-shadow-[0_0_10px_rgba(220,38,38,0.8)]">K-DEV</span> 
+                  <span className="text-gray-600 font-thin hidden md:inline">|</span> 
+                  <span className="text-gray-300">Reaper Community</span>
+                </h2>
+              </motion.div>
+            )}
+
+            {/* CENA 2: TELA DE LOGIN DISCORD */}
+            {stage === 2 && (
+              <motion.div
+                key="scene-2"
+                initial={{ opacity: 0, y: 40 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 1, type: "spring", bounce: 0.4 }}
+                className="z-10 w-full max-w-md p-8 bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)] m-4 relative overflow-hidden"
+              >
+                <div className="flex flex-col items-center text-center mb-10">
+                  <div className={`w-16 h-16 rounded-full border flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(220,38,38,0.2)] transition-colors ${autoRedirectUrl ? 'bg-green-500/10 border-green-500/30' : 'bg-red-600/10 border-red-500/30'}`}>
+                    {autoRedirectUrl ? (
+                      <svg className="text-green-500 w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
+                    ) : (
+                      <svg className="text-red-500 w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                    )}
+                  </div>
+                  <h2 className="text-2xl font-bold text-white tracking-widest uppercase mb-2">Acesso Restrito</h2>
+                  <p className="text-gray-400 text-sm">Autenticação militar necessária para ingressar na <strong className="text-white">Reaper Community</strong>.</p>
+                </div>
+
+                {/* Se tiver destino salvo (já logado), mostra botão verde e redireciona automático. Senão, mostra Discord */}
+                {autoRedirectUrl ? (
+                   <button disabled className="w-full flex items-center justify-center gap-3 bg-green-600/20 border border-green-500 text-green-500 font-semibold py-4 px-6 rounded-xl animate-pulse cursor-default">
+                     <span className="font-mono tracking-widest uppercase text-xs">Sessão Ativa. Redirecionando...</span>
+                   </button>
+                ) : (
+                  <button
+                    onClick={handleDiscordLogin}
+                    disabled={isLoading}
+                    className="group relative w-full flex items-center justify-center gap-3 bg-[#5865F2] hover:bg-[#4752C4] disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-4 px-6 rounded-xl transition-all duration-300 overflow-hidden shadow-[0_0_15px_rgba(88,101,242,0.4)]"
+                  >
+                    <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 ease-in-out"></div>
+                    
+                    {isLoading ? (
+                      <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest">
+                        <svg className="animate-spin -ml-1 mr-3 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Conectando...
+                      </span>
+                    ) : (
+                      <React.Fragment>
+                        <svg width="24" height="24" viewBox="0 0 127.14 96.36" fill="currentColor">
+                          <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.36,46,96.25,53,91.2,65.69,84.69,65.69Z"/>
+                        </svg>
+                        <span>Entrar com Discord</span>
+                      </React.Fragment>
+                    )}
+                  </button>
+                )}
+
+                <div className="mt-6 text-center">
+                  <span className="text-xs text-gray-600 font-mono">Desenvolvido por <strong className="text-red-700">K-DEV</strong></span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

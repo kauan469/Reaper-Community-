@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reaper Community | Feed Supremo</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&family=Fira+Code:wght@400;600;700&family=Bebas+Neue&family=Rajdhani:wght@500;600;700&family=Cinzel:wght@700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root { --kdev-red: #dc2626; --kdev-bg: #020202; }
+    body { font-family: 'Inter', sans-serif; background-color: var(--kdev-bg); color: white; margin: 0; overflow-x: hidden; }
+    
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(220, 38, 38, 0.5); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--kdev-red); }
+
+    .font-mono { font-family: 'Fira Code', monospace; }
+    .glass-panel { background: rgba(12, 0, 0, 0.6); backdrop-filter: blur(24px); border: 1px solid rgba(220, 38, 38, 0.15); }
+    .glass-player { background: rgba(0, 0, 0, 0.9); border: 1px solid rgba(220, 38, 38, 0.2); }
+    
+    .spoiler-wrap { position: relative; overflow: hidden; border-radius: 16px; cursor: help; }
+    .spoiler-blur { filter: blur(35px); transition: filter 0.6s ease; }
+    .spoiler-wrap:hover .spoiler-blur { filter: blur(0px); }
+    
+    .status-led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; animation: blink 2s infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .cms-link { color: #60a5fa; text-decoration: underline; text-underline-offset: 4px; transition: color 0.2s; }
+    .cms-link:hover { color: #93c5fd; }
+  </style>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./env.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const { motion, AnimatePresence } = window.Motion;
+
+    const OWNER_IDS = ["1144048134109003816", "1313535117792378891", "1480016655043264636"];
+
+    // --- ÍCONES K-DEV BLINDADOS ---
+    const SVG_DICTIONARY = {
+      Folder: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>,
+      Shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>,
+      Hash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>,
+      ArrowLeft: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>,
+      ChevronDown: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>,
+      Heart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>,
+      Message: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>,
+      External: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>,
+      Fire: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"></path></svg>,
+      Skull: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle><path d="M8 20v2h8v-2"></path><path d="M12.5 17l-.5-1-.5 1h1z"></path><path d="M16 20a2 2 0 001.56-3.25 8 8 0 10-11.12 0A2 2 0 008 20"></path></svg>,
+      Crown: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"></path></svg>,
+      Rocket: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 00-2.91-.09z"></path><path d="M12 15l-3-3a22 22 0 012-3.95A12.88 12.88 0 0122 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 01-4 2z"></path></svg>,
+      Discord: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>,
+      Play: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>,
+      Pause: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>,
+      VolumeOn: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>,
+      VolumeMuted: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>,
+      Maximize: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>,
+      Download: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
+      Alert: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+    };
+
+    const Icon = ({ name, size = 20, className = "" }) => {
+      const SafeIcon = SVG_DICTIONARY[name] || SVG_DICTIONARY['Alert'];
+      return React.cloneElement(SafeIcon, { width: size, height: size, className: className });
+    };
+
+    const formatTime = (timeInSeconds) => {
+      if (isNaN(timeInSeconds)) return "00:00";
+      const m = Math.floor(timeInSeconds / 60).toString().padStart(2, '0');
+      const s = Math.floor(timeInSeconds % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    };
+
+    // --- REAPER PLAYER PRO ---
+    const ReaperPlayerPro = ({ src }) => {
+      const videoRef = useRef(null);
+      const containerRef = useRef(null);
+      const progressRef = useRef(null);
+      const [isPlaying, setIsPlaying] = useState(false);
+      const [progress, setProgress] = useState(0);
+      const [currentTime, setCurrentTime] = useState(0);
+      const [duration, setDuration] = useState(0);
+      const [isMuted, setIsMuted] = useState(false);
+      const [isHovering, setIsHovering] = useState(false);
+
+      const togglePlay = () => {
+        if (videoRef.current.paused) { videoRef.current.play(); setIsPlaying(true); } 
+        else { videoRef.current.pause(); setIsPlaying(false); }
+      };
+
+      const handleTimeUpdate = () => {
+        setCurrentTime(videoRef.current.currentTime);
+        setProgress((videoRef.current.currentTime / videoRef.current.duration) * 100);
+      };
+
+      const handleSeek = (e) => {
+        const rect = progressRef.current.getBoundingClientRect();
+        videoRef.current.currentTime = ((e.clientX - rect.left) / rect.width) * videoRef.current.duration;
+      };
+
+      return (
+        <div ref={containerRef} className="relative w-full aspect-video glass-player rounded-xl md:rounded-3xl overflow-hidden group select-none mt-6 shadow-2xl" onMouseEnter={() => setIsHovering(true)} onMouseLeave={() => setIsHovering(false)}>
+          <video ref={videoRef} src={src} onClick={togglePlay} onTimeUpdate={handleTimeUpdate} onLoadedMetadata={() => setDuration(videoRef.current.duration)} onEnded={() => setIsPlaying(false)} className="w-full h-full object-cover cursor-pointer" />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+            <AnimatePresence>
+              {!isPlaying && (
+                <motion.button initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.5 }} onClick={togglePlay} className="pointer-events-auto w-16 h-16 bg-red-600/90 backdrop-blur-md rounded-full flex items-center justify-center text-white shadow-[0_0_40px_rgba(220,38,38,0.6)] hover:scale-110 hover:bg-red-500 transition-all">
+                  <Icon name="Play" size={32} />
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+          <div className={`absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/80 to-transparent transition-opacity duration-300 flex flex-col gap-3 z-20 ${!isPlaying || isHovering ? 'opacity-100' : 'opacity-0'}`}>
+            <div ref={progressRef} onClick={handleSeek} className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer relative group/progress">
+              <div className="absolute top-0 left-0 h-full bg-red-600 rounded-full shadow-[0_0_10px_rgba(220,38,38,0.8)] pointer-events-none" style={{ width: `${progress}%` }}></div>
+            </div>
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-4">
+                <button onClick={togglePlay} className="text-white hover:text-red-500 focus:outline-none"><Icon name={isPlaying ? "Pause" : "Play"} size={20}/></button>
+                <button onClick={() => { videoRef.current.muted = !isMuted; setIsMuted(!isMuted); }} className="text-gray-300 hover:text-white focus:outline-none"><Icon name={isMuted ? "VolumeMuted" : "VolumeOn"} size={20}/></button>
+                <div className="text-gray-300 text-[10px] font-mono select-none flex items-center gap-1"><span className="text-white font-bold">{formatTime(currentTime)}</span><span className="opacity-50">/</span><span>{formatTime(duration)}</span></div>
+              </div>
+              <button onClick={() => containerRef.current.requestFullscreen()} className="text-gray-300 hover:text-white focus:outline-none"><Icon name="Maximize" size={20}/></button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // --- MOTOR DE CMS DOS POSTS ---
+    const AdvancedPostRenderer = ({ post }) => {
+      const [liked, setLiked] = useState(false);
+
+      const parseContent = (text) => {
+        if (!text) return null;
+        const parts = text.split(/(\[icon:[a-zA-Z0-9_]+\]|https?:\/\/[^\s]+)/g);
+        return parts.map((part, index) => {
+          if (part.startsWith('[icon:') && part.endsWith(']')) {
+            const iconName = part.slice(6, -1);
+            return <span key={index} className="inline-block align-middle mx-1 text-red-500"><Icon name={iconName} size={18} /></span>;
+          } else if (part.match(/^https?:\/\//)) {
+            return <a key={index} href={part} target="_blank" className="cms-link break-all text-xs md:text-sm">{part}</a>;
+          }
+          return <span key={index}>{part}</span>;
+        });
+      };
+
+      const imgSizes = { small: 'w-1/3', medium: 'w-1/2', large: 'w-3/4', full: 'w-full' };
+
+      return (
+        <div className="w-full flex flex-col mb-10 bg-black/60 border border-white/5 rounded-[30px] overflow-hidden shadow-[0_15px_40px_rgba(0,0,0,0.5)] hover:border-red-900/30 transition-all duration-300">
+          
+          {post.banner_url && (
+            <div className="w-full h-32 md:h-48 relative">
+              <img src={post.banner_url} className="w-full h-full object-cover opacity-80" alt="Banner" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+            </div>
+          )}
+
+          <div className="p-6 md:p-8">
+            <div className="flex items-center justify-between mb-8 border-b border-white/5 pb-6">
+              <div className="flex items-center gap-4">
+                <img src={post.author_avatar || 'https://ui-avatars.com/api/?name=U&background=111&color=fff'} className="w-12 h-12 rounded-xl border border-red-900/50 object-cover" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-white text-sm md:text-base tracking-wide">{post.author_name}</span>
+                    {post.is_admin_post && <span className="text-[8px] bg-red-900/30 text-red-500 px-2 py-0.5 rounded border border-red-900 font-mono font-black tracking-widest uppercase">Admin</span>}
+                  </div>
+                  <span className="text-[10px] text-gray-500 font-mono">{new Date(post.created_at).toLocaleString('pt-BR')}</span>
+                </div>
+              </div>
+            </div>
+
+            {post.title && (
+              <h1 className="text-2xl md:text-4xl font-bold text-white mb-4" style={{ fontFamily: post.font_title || 'Inter' }}>{post.title}</h1>
+            )}
+            
+            <div className="text-gray-300 text-sm md:text-base leading-relaxed whitespace-pre-wrap mb-6" style={{ fontFamily: post.font_text || 'Inter' }}>
+              {parseContent(post.content)}
+            </div>
+
+            {post.image_url && (
+              <div className={`mx-auto ${imgSizes[post.image_size || 'full']} spoiler-wrap shadow-2xl mt-6`}>
+                <img src={post.image_url} className={`w-full rounded-2xl border border-white/10 ${post.is_spoiler ? 'spoiler-blur' : ''}`} alt="Media" />
+                {post.is_spoiler && <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-red-500 font-black text-xs md:text-sm tracking-[0.4em] uppercase">Confidencial (Hover)</div>}
+              </div>
+            )}
+
+            {post.video_url && <ReaperPlayerPro src={post.video_url} />}
+
+            {post.file_url && (
+              <a href={post.file_url} target="_blank" className="mt-8 p-5 bg-white/[0.02] border border-white/5 rounded-2xl flex items-center justify-between group hover:bg-white/[0.05] hover:border-blue-500/30 transition-all cursor-pointer">
+                 <div className="flex items-center gap-5">
+                    <div className="p-4 bg-blue-500/10 text-blue-400 rounded-xl group-hover:bg-blue-500 group-hover:text-white transition-colors"><Icon name="Download" size={24} /></div>
+                    <div>
+                       <p className="text-white font-bold text-xs md:text-sm uppercase tracking-widest group-hover:text-blue-400 transition-colors">Acessar Arquivo</p>
+                       <p className="font-mono text-[10px] text-gray-500 truncate max-w-[150px] md:max-w-[300px] mt-1">{post.file_url}</p>
+                    </div>
+                 </div>
+                 <Icon name="External" size={20} className="text-gray-600 group-hover:text-blue-400" />
+              </a>
+            )}
+
+            <div className="mt-8 pt-5 border-t border-white/5 flex items-center justify-between">
+               <div className="flex gap-6">
+                 <button onClick={() => setLiked(!liked)} className={`flex items-center gap-2 transition-colors ${liked ? 'text-red-500' : 'text-gray-500 hover:text-red-400'}`}>
+                    {liked ? <svg width="20" height="20" viewBox="0 0 24 24" fill="#dc2626" stroke="#dc2626" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> : <Icon name="Heart" size={20} />}
+                    <span className="text-xs font-mono">{liked ? 1 : 0}</span>
+                 </button>
+                 <button className="flex items-center gap-2 text-gray-500 hover:text-white transition-colors">
+                    <Icon name="Message" size={20} />
+                    <span className="text-xs font-mono">0</span>
+                 </button>
+               </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // --- FEED PRINCIPAL ---
+    function Dashboard() {
+      const [openCategory, setOpenCategory] = useState(null); 
+      const [activeChannel, setActiveChannel] = useState(null); 
+      
+      const [userProfile, setUserProfile] = useState({ name: 'Operador', avatar: '' });
+      const [isAdmin, setIsAdmin] = useState(false); 
+      
+      const [categories, setCategories] = useState([]);
+      const [channels, setChannels] = useState([]);
+      const [posts, setPosts] = useState([]);
+      
+      const [isLoading, setIsLoading] = useState(true);
+      const [dbError, setDbError] = useState(null);
+
+      useEffect(() => {
+        let isMounted = true;
+        let channelSub = null;
+
+        const initFeed = async () => {
+          try {
+            let retries = 0;
+            while (!window.supabaseClient && retries < 30) { 
+               await new Promise(r => setTimeout(r, 100)); 
+               retries++; 
+            }
+            
+            const db = window.supabaseClient;
+            
+            if (!db) { 
+              if(isMounted) { setDbError("ERRO: BANCO DE DADOS NÃO RESPONDEU. VERIFIQUE ENV.JS"); setIsLoading(false); }
+              return; 
+            }
+
+            const { data: { session }, error: sessionError } = await db.auth.getSession();
+            
+            if (sessionError || !session) { 
+              if(isMounted) { setDbError("SESSÃO INVÁLIDA OU EXPIRADA."); setIsLoading(false); }
+              return; 
+            }
+
+            const metadata = session.user.user_metadata;
+            const discordId = metadata.provider_id || metadata.sub;
+            
+            if (isMounted) {
+              setUserProfile({
+                name: metadata.custom_claims?.global_name || metadata.full_name || metadata.name || 'Operador',
+                avatar: metadata.avatar_url || 'https://ui-avatars.com/api/?name=User&background=111&color=fff'
+              });
+              if (OWNER_IDS.includes(discordId)) setIsAdmin(true);
+            }
+
+            const [catsData, chansData, postsData] = await Promise.all([
+              db.from('categories').select('*').order('created_at', { ascending: true }),
+              db.from('channels').select('*').order('created_at', { ascending: true }),
+              db.from('posts').select('*').order('created_at', { ascending: false })
+            ]);
+
+            if (isMounted) {
+               setCategories(catsData.data || []);
+               setChannels(chansData.data || []);
+               setPosts(postsData.data || []);
+               if (catsData.data && catsData.data.length > 0) setOpenCategory(catsData.data[0].id);
+            }
+
+            channelSub = db.channel('reaper-feed')
+              .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, (payload) => {
+                if (isMounted) setPosts((prevPosts) => [payload.new, ...prevPosts]);
+              }).subscribe();
+
+          } catch (e) {
+            if(isMounted) setDbError("FALHA CRÍTICA NO SISTEMA: " + e.message);
+          } finally {
+            if(isMounted) setIsLoading(false);
+          }
+        };
+
+        initFeed();
+        
+        return () => { 
+          isMounted = false; 
+          if (channelSub && window.supabaseClient) {
+             window.supabaseClient.removeChannel(channelSub);
+          }
+        };
+      }, []);
+
+      const filteredPosts = posts.filter(post => post.channel_id === activeChannel);
+      const currentChannelObj = channels.find(ch => ch.id === activeChannel);
+
+      if (isLoading) {
+        return (
+          <div className="min-h-screen bg-[#030000] flex flex-col items-center justify-center">
+            <div className="w-16 h-16 border-t-4 border-red-600 rounded-full animate-spin shadow-[0_0_30px_rgba(220,38,38,0.5)]"></div>
+            <p className="mt-6 text-red-600 font-mono text-xs font-bold tracking-[0.3em] animate-pulse">Sincronizando Rede Reaper...</p>
+          </div>
+        );
+      }
+
+      if (dbError) {
+        return (
+          <div className="min-h-screen bg-[#020202] flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+            <div className="absolute inset-0 bg-red-900/10 blur-[100px] pointer-events-none"></div>
+            <Icon name="Alert" size={80} className="text-red-600 mb-6 relative z-10" />
+            <h1 className="text-red-500 font-black text-3xl uppercase tracking-widest mb-4 relative z-10">Conexão Perdida</h1>
+            <div className="glass-panel p-6 border-red-600 rounded-2xl font-mono text-gray-400 text-sm max-w-lg mb-8 relative z-10">
+              {dbError}
+            </div>
+            <a href="index.html" className="border-2 border-red-900 hover:border-red-600 text-red-500 hover:text-red-400 px-10 py-4 rounded-2xl font-bold uppercase tracking-widest transition-all relative z-10 shadow-xl cursor-pointer">
+              Retornar ao Login
+            </a>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen w-full relative bg-[#020202]">
+          <div className="fixed inset-0 z-0 pointer-events-none">
+            <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-red-900/10 rounded-full blur-[150px]"></div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {!activeChannel ? (
+              
+              <motion.div key="directory" initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} className="absolute inset-0 z-10 flex flex-col p-6 md:p-10 max-w-6xl mx-auto">
+                
+                <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-10 pb-6 border-b border-white/5 gap-6">
+                  <div className="flex items-center gap-5 bg-black/40 p-4 md:p-5 rounded-3xl border border-white/5 shadow-2xl">
+                    <img src={userProfile.avatar} className="w-14 h-14 md:w-16 md:h-16 rounded-2xl border-2 border-red-900/50 object-cover shadow-xl" alt="User" />
+                    <div>
+                      <h2 className="text-white font-black text-base md:text-xl uppercase tracking-widest">{userProfile.name}</h2>
+                      <div className="flex items-center gap-2 mt-1"><div className="status-led"></div><span className="text-[10px] text-green-500 font-mono uppercase font-black">Conectado na Base</span></div>
+                    </div>
+                  </div>
+
+                  {/* BOTAO CORRIGIDO - A Href Limpo */}
+                  {isAdmin && (
+                    <a href="admin.html" className="group flex items-center gap-3 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white border border-red-500/30 hover:border-red-500 px-6 py-4 rounded-2xl font-mono text-[10px] md:text-xs transition-all uppercase tracking-[0.2em] shadow-[0_0_15px_rgba(220,38,38,0.2)]">
+                      <Icon name="Shield" size={20} />
+                      <span className="group-hover:tracking-[0.3em] transition-all font-black">Admin_Root</span>
+                    </a>
+                  )}
+                </header>
+
+                <div className="flex-1 space-y-8 overflow-y-auto pb-20 custom-scroll">
+                  <h1 className="text-sm text-gray-600 font-black uppercase tracking-[0.4em] ml-2 mb-6">Nós de Comunicação</h1>
+                  
+                  {categories.length === 0 ? (
+                     <p className="text-gray-500 font-mono text-xs ml-2 uppercase tracking-widest">Aguardando injecoes do Administrador...</p>
+                  ) : (
+                    categories.map(category => {
+                      const isOpen = openCategory === category.id;
+                      const categoryChannels = channels.filter(ch => ch.category_id === category.id);
+
+                      return (
+                        <div key={category.id} className="glass-panel rounded-[30px] overflow-hidden shadow-2xl">
+                          <button onClick={() => setOpenCategory(isOpen ? null : category.id)} className="w-full flex items-center justify-between p-6 md:p-8 text-gray-300 hover:text-white bg-black/40 hover:bg-black/80 transition-colors border-b border-white/5">
+                            <div className="flex items-center gap-5">
+                              <div className="w-14 h-14 rounded-2xl bg-red-900/10 border border-red-900/30 flex items-center justify-center text-red-500"><Icon name={category.emoji || 'Folder'} size={28} /></div>
+                              <span className="text-base md:text-xl font-black tracking-widest uppercase">{category.name}</span>
+                            </div>
+                            <div className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}><Icon name="ChevronDown" size={24}/></div>
+                          </button>
+                          
+                          <AnimatePresence>
+                            {isOpen && (
+                              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="bg-black/60">
+                                <div className="p-4 md:p-6 flex flex-col gap-3">
+                                  {categoryChannels.length === 0 ? (
+                                    <p className="text-gray-600 font-mono text-[10px] p-6 uppercase tracking-widest text-center">Setor vazio.</p>
+                                  ) : (
+                                    categoryChannels.map(channel => (
+                                      <button key={channel.id} onClick={() => setActiveChannel(channel.id)} className="w-full flex items-center gap-4 p-5 rounded-2xl text-left bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 hover:border-white/10 transition-all group shadow-md">
+                                        <div className="p-3 bg-black/50 rounded-xl group-hover:text-red-500 text-gray-600 transition-colors"><Icon name="Hash" size={20} /></div>
+                                        <div>
+                                          <h3 className="text-white text-xs md:text-sm font-black uppercase tracking-widest group-hover:text-red-400 transition-colors">{channel.name}</h3>
+                                        </div>
+                                      </button>
+                                    ))
+                                  )}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </motion.div>
+
+            ) : (
+              
+              <motion.div key="channel-view" initial={{ opacity: 0, x: "100%" }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: "100%" }} transition={{ type: "spring", damping: 25, stiffness: 200 }} className="fixed inset-0 z-50 bg-[#020202] overflow-y-auto flex flex-col custom-scroll">
+                <header className="sticky top-0 z-50 bg-[#020202]/90 backdrop-blur-2xl border-b border-red-900/20 p-5 md:p-8 flex items-center gap-6 shadow-3xl">
+                  <button onClick={() => setActiveChannel(null)} className="p-4 bg-white/[0.02] rounded-2xl text-gray-400 hover:text-white hover:bg-red-600/10 hover:border-red-600/50 transition-all flex items-center gap-3 border border-white/5 group shadow-lg">
+                    <Icon name="ArrowLeft" size={20}/>
+                    <span className="font-mono text-[10px] uppercase tracking-widest font-bold hidden sm:inline group-hover:tracking-[0.3em] transition-all">Retornar</span>
+                  </button>
+                  <div className="h-10 w-px bg-white/10 mx-2"></div>
+                  <div className="flex items-center gap-5">
+                    <div className="p-3 bg-red-900/20 text-red-500 rounded-xl border border-red-900/30"><Icon name="Hash" size={28}/></div>
+                    <div>
+                      <h1 className="text-xl md:text-2xl font-black text-white uppercase tracking-widest italic">{currentChannelObj?.name}</h1>
+                      <p className="text-[10px] md:text-xs text-gray-500 font-mono uppercase tracking-[0.2em] mt-1">{filteredPosts.length} Arquivos Sincronizados</p>
+                    </div>
+                  </div>
+                </header>
+
+                <div className="flex-1 p-4 md:p-8 lg:p-12 max-w-5xl mx-auto w-full">
+                  {filteredPosts.length === 0 ? (
+                     <div className="text-center py-32 opacity-30 flex flex-col items-center">
+                        <Icon name="Hash" size={80}/>
+                        <p className="text-gray-500 font-mono text-sm uppercase tracking-[0.3em] mt-8">Nenhuma transmissão interceptada.</p>
+                     </div>
+                  ) : (
+                    filteredPosts.map((post, index) => (
+                      <motion.div key={post.id} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.1 }}>
+                         <AdvancedPostRenderer post={post} admin={userProfile} />
+                      </motion.div>
+                    ))
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<Dashboard />);
+  </script>
+</body>
+</html>
